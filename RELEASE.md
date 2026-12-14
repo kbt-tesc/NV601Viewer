@@ -1,8 +1,8 @@
-## NV601 Viewer 初回公開版
+## NV601 Viewer v0.1.1
 
-NEXiCONN AI Pixel-Plus CaptureX NV601 用の非公式プレビューアプリです。
+NV12 の 1440p 120 fps と 1080p 240 fps に対応しました。F2 で HDR をオフにし、1440p 120 fps の場合は取り込み形式で NV12 を選択してください。
 
-**Assets の `NV601Viewer-v0.1.0-windows-x64.zip`** をすべて展開し、`NV601Viewer.exe` を起動してください。[操作マニュアル](https://github.com/kbt-tesc/NV601Viewer/blob/v0.1.0/README.md)
+**Assets の `NV601Viewer-v0.1.1-windows-x64.zip`** をすべて展開し、`NV601Viewer.exe` を起動してください。[操作マニュアル](https://github.com/kbt-tesc/NV601Viewer/blob/v0.1.1/README.md)
 
 - F2 で映像・デバイス音量・アプリケーション音量・USB 接続速度を確認
 - F3 で AI Pixel+ を調整（対応する NEXiCONNector のインストールが必要）
@@ -16,7 +16,7 @@ RTX 5080 と NV601 1台で動作確認しました。複数台の切り替え、
 実行ファイルは Windows コード署名なしです。ZIP には GitHub Actions の署名付きビルド来歴があり、SHA-256 は `SHA256SUMS.txt` と照合できます。
 
 ```powershell
-gh attestation verify .\NV601Viewer-v0.1.0-windows-x64.zip --repo kbt-tesc/NV601Viewer
+gh attestation verify .\NV601Viewer-v0.1.1-windows-x64.zip --repo kbt-tesc/NV601Viewer
 ```
 
 開発クレジット（作者申告）　GPT-6.3 Astra Effort medium

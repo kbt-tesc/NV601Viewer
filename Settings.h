@@ -84,7 +84,7 @@ struct Options
         if (changed != RATE && changed != FORMATBOX)
         {
             SendDlgItemMessage(dlg, RATE, CB_RESETCONTENT, 0, 0);
-            for (unsigned r : {144u, 120u, 60u, 30u})
+            for (unsigned r : {240u, 144u, 120u, 60u, 30u})
                 for (int i = 0; i < std::size(modes); ++i)
                     if (matches(i) && modes[i].rate == r)
                     {

@@ -66,7 +66,9 @@ Mode modes[] = {{3840, 2160, 144, MFVideoFormat_MJPG, L"4K 144  MJPEG / NVDEC"},
                 {1920, 1080, 60, MFVideoFormat_NV12, L"1080p 60  NV12"},
                 {1920, 1080, 30, MFVideoFormat_NV12, L"1080p 30  NV12"},
                 {1920, 1080, 30, MFVideoFormat_P010, L"1080p 30  HDR10"},
-                {1920, 1080, 120, MFVideoFormat_P010, L"1080p 120  HDR10"}};
+                {1920, 1080, 120, MFVideoFormat_P010, L"1080p 120  HDR10"},
+                {2560, 1440, 120, MFVideoFormat_NV12, L"1440p 120  NV12"},
+                {1920, 1080, 240, MFVideoFormat_NV12, L"1080p 240  NV12"}};
 std::atomic<unsigned> available{};
 static_assert(std::size(modes) <= 32);
 #include "Settings.h"
