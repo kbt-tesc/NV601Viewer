@@ -1,0 +1,45 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build x64 executables
+        shell: cmd
+        run: call build.cmd
+      - name: Package and hash
+        shell: pwsh
+        run: |
+          $zip = "NV601Viewer-$env:GITHUB_REF_NAME-windows-x64.zip"
+          $files = 'NV601Viewer.exe','USBCheck.exe','Check-USB.cmd','README.md','THIRD_PARTY_NOTICES.md'
+          Compress-Archive -LiteralPath $files -DestinationPath $zip -CompressionLevel Optimal
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content SHA256SUMS.txt -Encoding ascii
+          "PACKAGE=$zip" >> $env:GITHUB_ENV
+      - name: Sign build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ env.PACKAGE }}
+          create-storage-record: false
+      - name: Prepare draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create $env:GITHUB_REF_NAME $env:PACKAGE SHA256SUMS.txt --draft --verify-tag --title "NV601 Viewer $env:GITHUB_REF_NAME" --notes-file RELEASE.md

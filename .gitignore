@@ -1,0 +1,12 @@
+*.obj
+*.res
+*.pdb
+*.exe
+*.exe.manifest
+*.dll
+*.log
+.vs/
+dist/
+*.pfx
+*.p12
+*.key
