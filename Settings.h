@@ -184,6 +184,8 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
         InvalidateRect(GetDlgItem(dlg, LEVELBOX), nullptr, FALSE);
         return TRUE;
     }
+    if (msg == WM_DESTROY)
+        preferences::state.settings.capture(dlg);
     if (msg == WM_NCDESTROY && data)
     {
         data->recordingGain.endpoint.Reset();

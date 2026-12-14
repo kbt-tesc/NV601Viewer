@@ -273,6 +273,8 @@ INT_PTR CALLBACK dialog(HWND dlg, UINT msg, WPARAM w, LPARAM)
         PostMessage(dlg, WM_COMMAND, AI_FETCH, 0);
         return TRUE;
     }
+    if (msg == WM_DESTROY)
+        preferences::state.ai.capture(dlg);
     if (msg == WM_NCDESTROY)
         panel = nullptr;
     if (msg == WM_CLOSE || (msg == WM_COMMAND && LOWORD(w) == IDCANCEL))

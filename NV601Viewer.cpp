@@ -71,6 +71,7 @@ Mode modes[] = {{3840, 2160, 144, MFVideoFormat_MJPG, L"4K 144  MJPEG / NVDEC"},
                 {1920, 1080, 240, MFVideoFormat_NV12, L"1080p 240  NV12"}};
 std::atomic<unsigned> available{};
 static_assert(std::size(modes) <= 32);
+#include "Preferences.h"
 #include "Settings.h"
 #include "AiControl.h"
 #include "receiver.h"
@@ -580,7 +581,20 @@ void showPanel(bool isAI)
     RECT r{};
     GetWindowRect(panel, &r);
     int x = isAI ? std::max(mi.rcWork.left, mi.rcWork.right - (r.right - r.left) - 12) : mi.rcWork.left + 12;
-    SetWindowPos(panel, HWND_TOP, x, mi.rcWork.top + 12, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
+    int y = mi.rcWork.top + 12;
+    auto &position = isAI ? preferences::state.ai : preferences::state.settings;
+    RECT candidate = position.rect;
+    if (position.fits(candidate))
+    {
+        candidate.right = candidate.left + (r.right - r.left);
+        candidate.bottom = candidate.top + (r.bottom - r.top);
+        if (position.fits(candidate))
+        {
+            x = candidate.left;
+            y = candidate.top;
+        }
+    }
+    SetWindowPos(panel, HWND_TOP, x, y, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
 }
 LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
 {
@@ -616,7 +630,21 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
         if (l & (1 << 30))
             return 0;
         break;
+    case WM_WINDOWPOSCHANGED:
+        if (!full && IsWindowVisible(h) && !IsIconic(h))
+        {
+            preferences::state.maximized = IsZoomed(h) != FALSE;
+            preferences::state.normal.capture(h);
+        }
+        return DefWindowProc(h, msg, key, l);
+    case WM_ENDSESSION:
+        if (!key)
+            return 0;
+        [[fallthrough]];
     case WM_CLOSE:
+        preferences::state.settings.capture(options.dlg);
+        preferences::state.ai.capture(ai::panel);
+        preferences::save(h, volume.load());
         quit = true;
         return 0;
     default:
@@ -718,9 +746,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.lpszClassName = L"NV601Viewer";
     RegisterClass(&wc);
+    preferences::load();
+    volume = preferences::state.percent;
     if (*args >= '0' && *args <= '9')
         mode = (*args - '0' + 9) % 10;
-    mute = wcsstr(args, L"mute") != nullptr;
+    if (wcsstr(args, L"mute"))
+        mute = true;
     if (auto p = wcsstr(args, L"volume="))
         volume = std::clamp(_wtoi(p + 7), 0, 200);
     if (auto p = wcsstr(args, L"mode="))
@@ -738,7 +769,19 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
                           r.right - r.left, r.bottom - r.top, nullptr, menu, inst, nullptr);
     if (!window)
         return 2;
-    ShowWindow(window, SW_SHOW);
+    auto &saved = preferences::state;
+    RECT normal = saved.normal.rect;
+    bool restore = saved.normal.fits(normal);
+    if (restore)
+        SetWindowPos(window, nullptr, normal.left, normal.top, normal.right - normal.left,
+                     normal.bottom - normal.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    bool maximize = restore && saved.maximized;
+    if (maximize)
+        ShowWindow(window, SW_SHOWMAXIMIZED);
+    else
+        ShowWindow(window, SW_SHOWNORMAL);
+    if (saved.topmost)
+        SendMessage(window, WM_COMMAND, VK_F8, 0);
     SetTimer(window, 1, 500, nullptr);
     std::thread v(video), a(audio);
 #ifdef CHECK_MODES
