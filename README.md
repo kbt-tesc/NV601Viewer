@@ -25,6 +25,8 @@
 | F11 / ダブルクリック | 全画面の切り替え。Esc でもウィンドウに戻れます |
 | M | 消音の切り替え。OBS のアプリ音声にも反映されます |
 
+全画面では、マウスを3秒動かさないと映像上のカーソルが隠れ、動かすとすぐに戻ります。設定画面や AI パネルを開いている間、またはほかのアプリがアクティブな間は、最前面表示がオンでも隠れません。最後のパネルを閉じたときや Viewer に戻ったときから再び3秒を数えます。
+
 F2 と F3 は同時に開けます。**適用**で画面を開いたまま変更し、**OK** で反映して閉じます。**キャンセル**・Esc・× で未適用の変更を破棄します。音声の変更は即時反映されます。
 
 ## 設定の保存とウィンドウ位置（v0.1.2 以降）
@@ -145,8 +147,8 @@ EXE に Windows のコード署名は付いていません。SmartScreen の警�
 ダウンロード先で PowerShell を開き、ファイル名を取得した版に合わせて実行します。2行目は GitHub CLI で GitHub Actions の署名付きビルド来歴を検証する場合に使います。
 
 ```powershell
-Get-FileHash .\NV601Viewer-v0.1.3-windows-x64.zip -Algorithm SHA256
-gh attestation verify .\NV601Viewer-v0.1.3-windows-x64.zip --repo kbt-tesc/NV601Viewer
+Get-FileHash .\NV601Viewer-v0.1.4-windows-x64.zip -Algorithm SHA256
+gh attestation verify .\NV601Viewer-v0.1.4-windows-x64.zip --repo kbt-tesc/NV601Viewer
 ```
 
 ## ビルドとクレジット

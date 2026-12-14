@@ -190,6 +190,7 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
     {
         data->recordingGain.endpoint.Reset();
         data->dlg = nullptr;
+        PostMessage(window, panelClosed, 0, 0);
     }
     if (msg == WM_CLOSE)
     {

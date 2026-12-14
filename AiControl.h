@@ -276,7 +276,10 @@ INT_PTR CALLBACK dialog(HWND dlg, UINT msg, WPARAM w, LPARAM)
     if (msg == WM_DESTROY)
         preferences::state.ai.capture(dlg);
     if (msg == WM_NCDESTROY)
+    {
         panel = nullptr;
+        PostMessage(window, panelClosed, 0, 0);
+    }
     if (msg == WM_CLOSE || (msg == WM_COMMAND && LOWORD(w) == IDCANCEL))
     {
         DestroyWindow(dlg);

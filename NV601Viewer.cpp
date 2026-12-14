@@ -72,6 +72,7 @@ Mode modes[] = {{3840, 2160, 144, MFVideoFormat_MJPG, L"4K 144  MJPEG / NVDEC"},
 std::atomic<unsigned> available{};
 static_assert(std::size(modes) <= 32);
 #include "Preferences.h"
+constexpr UINT panelClosed = WM_APP + 1;
 #include "Settings.h"
 #include "AiControl.h"
 #include "receiver.h"
@@ -556,8 +557,54 @@ void title()
                                          : (std::wstring(text) + L"   |   " + serial).c_str());
 }
 Options options{};
+struct FullscreenCursor
+{
+    static constexpr UINT_PTR timer = 2;
+    static constexpr UINT delay = 3000;
+    POINT last{};
+    ULONGLONG deadline{};
+    bool hidden{};
+
+    bool eligible(HWND h, bool full) const
+    {
+        return full && !options.dlg && !ai::panel && GetForegroundWindow() == h && !IsIconic(h);
+    }
+    void reset(HWND h, bool arm)
+    {
+        KillTimer(h, timer);
+        if (hidden && !GetCursor())
+            SetCursor(LoadCursor(nullptr, IDC_ARROW));
+        deadline = 0;
+        hidden = false;
+        GetCursorPos(&last);
+        if (arm)
+        {
+            deadline = GetTickCount64() + delay;
+            SetTimer(h, timer, delay, nullptr);
+        }
+    }
+    void expire(HWND h, bool full)
+    {
+        if (!deadline || GetTickCount64() < deadline)
+            return; // A previous WM_TIMER may already have been queued.
+        KillTimer(h, timer);
+        POINT p{};
+        if (!eligible(h, full) || !GetCursorPos(&p) || WindowFromPoint(p) != h)
+            return;
+        if (!samePosition(p))
+            reset(h, true);
+        else
+        {
+            hidden = true;
+            SetCursor(nullptr);
+        }
+    }
+    bool samePosition(POINT p) const { return p.x == last.x && p.y == last.y; }
+};
+FullscreenCursor cursor;
 void showPanel(bool isAI)
 {
+    cursor.reset(window, false);
     HWND panel = isAI ? ai::panel : options.dlg;
     if (panel)
     {
@@ -603,7 +650,32 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
     static HMENU bar = nullptr;
     switch (msg)
     {
+    case WM_ACTIVATE:
+        cursor.reset(h, full && LOWORD(key) != WA_INACTIVE && !options.dlg && !ai::panel);
+        return DefWindowProc(h, msg, key, l);
+    case panelClosed:
+        cursor.reset(h, cursor.eligible(h, full));
+        return 0;
+    case WM_MOUSEMOVE:
+    {
+        POINT p{};
+        if (full && GetCursorPos(&p) && !cursor.samePosition(p))
+            cursor.reset(h, cursor.eligible(h, full));
+        return 0;
+    }
+    case WM_SETCURSOR:
+        if (cursor.hidden && LOWORD(l) == HTCLIENT && cursor.eligible(h, full))
+        {
+            SetCursor(nullptr);
+            return TRUE;
+        }
+        return DefWindowProc(h, msg, key, l);
     case WM_TIMER:
+        if (key == FullscreenCursor::timer)
+        {
+            cursor.expire(h, full);
+            return 0;
+        }
         if (boards::current().empty())
         {
             auto devices = boards::connected();
@@ -642,6 +714,7 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
             return 0;
         [[fallthrough]];
     case WM_CLOSE:
+        cursor.reset(h, false);
         preferences::state.settings.capture(options.dlg);
         preferences::state.ai.capture(ai::panel);
         preferences::save(h, volume.load());
@@ -652,6 +725,7 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
     }
     if (key == BOARD_DIALOG || key == VK_F4)
     {
+        cursor.reset(h, false);
         auto before = boards::generation.load();
         if (boards::pick(h) && before != boards::generation)
         {
@@ -660,6 +734,7 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
             if (ai::panel)
                 DestroyWindow(ai::panel);
         }
+        cursor.reset(h, cursor.eligible(h, full));
         return 0;
     }
     if (key == AI_DIALOG || key == VK_F3)
@@ -706,6 +781,7 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
             SetWindowPlacement(h, &wp);
             SetWindowPos(h, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
         }
+        cursor.reset(h, cursor.eligible(h, full));
     }
     title();
     return 0;
