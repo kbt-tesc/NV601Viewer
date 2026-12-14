@@ -30,3 +30,4 @@
 #define BOARD_NOTE 235
 #define BOARD_REFRESH 236
 #define AI_INSTALL 237
+#define IDI_VIEWER 101

@@ -1,8 +1,8 @@
-## NV601 Viewer v0.1.2
+## NV601 Viewer v0.1.3
 
-前回適用した映像設定、アプリケーション音量、消音、最前面表示、ウィンドウの位置とサイズを次回起動時に復元します。モニターを取り外した場合など、以前の位置を使えないときは初期位置で開きます。
+NV601 Viewer 専用のアプリアイコンを追加しました。エクスプローラー、タイトルバー、タスクバーで見分けやすいように、16〜256 ピクセルの10サイズを実行ファイルに組み込んでいます。
 
-**Assets の `NV601Viewer-v0.1.2-windows-x64.zip`** をすべて展開し、`NV601Viewer.exe` を起動してください。[操作マニュアル](https://github.com/kbt-tesc/NV601Viewer/blob/v0.1.2/README.md)
+**Assets の `NV601Viewer-v0.1.3-windows-x64.zip`** をすべて展開し、`NV601Viewer.exe` を起動してください。[操作マニュアル](https://github.com/kbt-tesc/NV601Viewer/blob/v0.1.3/README.md)
 
 - F2 で映像・デバイス音量・アプリケーション音量・USB 接続速度を確認
 - F3 で AI Pixel+ を調整（対応する NEXiCONNector のインストールが必要）
@@ -16,7 +16,7 @@ RTX 5080 と NV601 1台で動作確認しました。複数台の切り替え、
 実行ファイルは Windows コード署名なしです。ZIP には GitHub Actions の署名付きビルド来歴があり、SHA-256 は `SHA256SUMS.txt` と照合できます。
 
 ```powershell
-gh attestation verify .\NV601Viewer-v0.1.2-windows-x64.zip --repo kbt-tesc/NV601Viewer
+gh attestation verify .\NV601Viewer-v0.1.3-windows-x64.zip --repo kbt-tesc/NV601Viewer
 ```
 
 開発クレジット（作者申告）　GPT-6.3 Astra Effort medium

@@ -738,14 +738,20 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
         CoUninitialize();
         return 0;
     }
-    WNDCLASS wc{};
+    WNDCLASSEX wc{sizeof(wc)};
     wc.lpfnWndProc = proc;
     wc.hInstance = inst;
+    auto loadAppIcon = [inst](int width, int height) {
+        return static_cast<HICON>(LoadImage(inst, MAKEINTRESOURCE(IDI_VIEWER), IMAGE_ICON,
+                                            GetSystemMetrics(width), GetSystemMetrics(height), LR_SHARED));
+    };
+    wc.hIcon = loadAppIcon(SM_CXICON, SM_CYICON);
+    wc.hIconSm = loadAppIcon(SM_CXSMICON, SM_CYSMICON);
     wc.style = CS_DBLCLKS;
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.lpszClassName = L"NV601Viewer";
-    RegisterClass(&wc);
+    RegisterClassEx(&wc);
     preferences::load();
     volume = preferences::state.percent;
     if (*args >= '0' && *args <= '9')
