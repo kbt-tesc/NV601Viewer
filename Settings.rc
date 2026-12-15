@@ -85,7 +85,7 @@ END
 
 LAT_DIALOG DIALOGEX 0,0,286,234
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "NV601 Viewer  —  遅延計測（試験版）"
+CAPTION "NV601 Viewer  —  遅延計測（デバッグ）"
 FONT 9,"Yu Gothic UI"
 BEGIN
     GROUPBOX "計測開始からの集計（ms）", -1, 7, 5, 272, 152
@@ -119,8 +119,8 @@ BEGIN
 END
 
 1 VERSIONINFO
-FILEVERSION 0,1,5,0
-PRODUCTVERSION 0,1,5,0
+FILEVERSION 0,2,0,0
+PRODUCTVERSION 0,2,0,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -129,10 +129,10 @@ BEGIN
         BLOCK "041104B0"
         BEGIN
             VALUE "FileDescription", "NV601 Viewer"
-            VALUE "FileVersion", "0.1.5"
+            VALUE "FileVersion", "0.2.0"
             VALUE "OriginalFilename", "NV601Viewer.exe"
             VALUE "ProductName", "NV601 Viewer"
-            VALUE "ProductVersion", "0.1.5"
+            VALUE "ProductVersion", "0.2.0"
         END
     END
     BLOCK "VarFileInfo"

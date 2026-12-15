@@ -38,6 +38,7 @@ void ok(HRESULT hr)
         throw hr;
 }
 HWND window;
+bool debugMode = false;
 std::atomic<bool> quit{}, mute{}, vrr{true};
 std::atomic<int> mode{}, fps{}, audioState{};
 std::atomic<HRESULT> videoError{}, audioError{};
@@ -737,7 +738,7 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
     default:
         return DefWindowProc(h, msg, key, l);
     }
-    if (key == VK_F6)
+    if (debugMode && key == VK_F6)
     {
         if (latency::panel)
             DestroyWindow(latency::panel);
@@ -858,6 +859,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
     wc.lpszClassName = L"NV601Viewer";
     RegisterClassEx(&wc);
     preferences::load();
+    int argc = 0;
+    if (auto argv = CommandLineToArgvW(GetCommandLineW(), &argc))
+    {
+        for (int i = 1; i < argc; ++i)
+            if (wcscmp(argv[i], L"--debug-mode") == 0)
+                debugMode = true;
+        LocalFree(argv);
+    }
     volume = preferences::state.percent;
     if (*args >= '0' && *args <= '9')
         mode = (*args - '0' + 9) % 10;
@@ -875,7 +884,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
     AppendMenu(menu, MF_STRING, VK_F8, L"常に手前に表示 (F8)");
     AppendMenu(menu, MF_STRING, VK_F11, L"全画面  (F11)");
     AppendMenu(menu, MF_STRING, AI_DIALOG, L"AI Pixel+  (F3)");
-    AppendMenu(menu, MF_STRING, VK_F6, L"遅延計測 (F6)");
+    if (debugMode)
+        AppendMenu(menu, MF_STRING, VK_F6, L"遅延計測 (F6)");
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, TRUE, 0, GetDpiForSystem());
     window = CreateWindow(wc.lpszClassName, L"NV601 Viewer", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
                           r.right - r.left, r.bottom - r.top, nullptr, menu, inst, nullptr);
@@ -918,7 +928,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
     while (!quit && GetMessage(&msg, nullptr, 0, 0) > 0)
     {
         if (msg.message == WM_KEYDOWN && (msg.wParam == VK_F2 || msg.wParam == VK_F3 || msg.wParam == VK_F4 ||
-                                          msg.wParam == VK_F6 || msg.wParam == VK_F8))
+                                          (debugMode && msg.wParam == VK_F6) || msg.wParam == VK_F8))
         {
             if (!(msg.lParam & (1 << 30)))
                 SendMessage(window, WM_COMMAND, msg.wParam, 0);
