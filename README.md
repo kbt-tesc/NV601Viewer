@@ -10,7 +10,7 @@
 2. Releases の **Assets** から `NV601Viewer-v～-windows-x64.zip` を入手し、「すべて展開」で解凍します。`Source code` は開発者向けです。
 3. NEXiCONNector や、NV601 を直接使っている他のプレビューを終了します。OBS で NV601 を使用中ならそのソースを無効化します。
 4. 展開したフォルダーの **NV601Viewer.exe** を起動します。1台なら自動で映像と音声が始まります。初期設定は 4K 144 fps、音量 100% です。
-5. **F2** で取り込み形式と音量を確認します。SDR で 60 fps までのゲームなら、まず 1440p 60 fps **NV12** を試してください。映像が安定しないときは **1080p 60 fps NV12 / HDR オフ** に切り替えてください。 [おすすめの画質設定について](https://github.com/kbt-tesc/NV601Viewer/blob/main/QUALITY.md)
+5. **F2** で取り込み形式と音量を確認します。Viewer の画面を見ながらゲームをプレイする場合は、まず 1440p 60 fps **NV12**（SDR・60 fps まで）を試してください。映像が安定しないときは **1080p 60 fps NV12 / HDR オフ** に切り替えてください。 [おすすめの画質設定について](https://github.com/kbt-tesc/NV601Viewer/blob/main/QUALITY.md)
 
 > Windows x64 向けです。初期モードの MJPEG 復号には対応する NVIDIA GPU とドライバーが必要です。動作確認環境は RTX 5080 と NV601 1台です。純正ソフトが必要なのは AI Pixel+ の操作だけです。
 
