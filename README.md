@@ -167,8 +167,8 @@ EXE に Windows のコード署名は付いていません。SmartScreen の警�
 ダウンロード先で PowerShell を開き、ファイル名を取得した版に合わせて実行します。2行目は GitHub CLI で GitHub Actions の署名付きビルド来歴を検証する場合に使います。
 
 ```powershell
-Get-FileHash .\NV601Viewer-v0.1.4-windows-x64.zip -Algorithm SHA256
-gh attestation verify .\NV601Viewer-v0.1.4-windows-x64.zip --repo kbt-tesc/NV601Viewer
+Get-FileHash .\NV601Viewer-v0.1.5-windows-x64.zip -Algorithm SHA256
+gh attestation verify .\NV601Viewer-v0.1.5-windows-x64.zip --repo kbt-tesc/NV601Viewer
 ```
 
 ## ビルドとクレジット

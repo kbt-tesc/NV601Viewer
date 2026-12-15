@@ -84,8 +84,8 @@ BEGIN
 END
 
 1 VERSIONINFO
-FILEVERSION 0,1,4,0
-PRODUCTVERSION 0,1,4,0
+FILEVERSION 0,1,5,0
+PRODUCTVERSION 0,1,5,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -94,10 +94,10 @@ BEGIN
         BLOCK "041104B0"
         BEGIN
             VALUE "FileDescription", "NV601 Viewer"
-            VALUE "FileVersion", "0.1.4"
+            VALUE "FileVersion", "0.1.5"
             VALUE "OriginalFilename", "NV601Viewer.exe"
             VALUE "ProductName", "NV601 Viewer"
-            VALUE "ProductVersion", "0.1.4"
+            VALUE "ProductVersion", "0.1.5"
         END
     END
     BLOCK "VarFileInfo"
