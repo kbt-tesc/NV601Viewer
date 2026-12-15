@@ -83,6 +83,41 @@ BEGIN
     PUSHBUTTON "キャンセル", IDCANCEL, 212, 74, 65, 20
 END
 
+LAT_DIALOG DIALOGEX 0,0,286,234
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "NV601 Viewer  —  遅延計測（試験版）"
+FONT 9,"Yu Gothic UI"
+BEGIN
+    GROUPBOX "計測開始からの集計（ms）", -1, 7, 5, 272, 152
+    RTEXT "平均", -1, 165, 20, 50, 13
+    RTEXT "最大", -1, 222, 20, 50, 13
+    LTEXT "受信 → 提出（Present 直前）", -1, 14, 38, 148, 13
+    RTEXT "—", LAT_FIRST + 0, 165, 38, 50, 13
+    RTEXT "—", LAT_FIRST + 1, 222, 38, 50, 13
+    LTEXT "受信 → 処理スレッド取得", -1, 14, 55, 148, 13
+    RTEXT "—", LAT_FIRST + 2, 165, 55, 50, 13
+    RTEXT "—", LAT_FIRST + 3, 222, 55, 50, 13
+    LTEXT "バッファ取得・ロック", -1, 14, 72, 148, 13
+    RTEXT "—", LAT_FIRST + 4, 165, 72, 50, 13
+    RTEXT "—", LAT_FIRST + 5, 222, 72, 50, 13
+    LTEXT "転送または復号（CPU 経過）", -1, 14, 89, 148, 13
+    RTEXT "—", LAT_FIRST + 6, 165, 89, 50, 13
+    RTEXT "—", LAT_FIRST + 7, 222, 89, 50, 13
+    LTEXT "GPU 描画（Draw）", -1, 14, 106, 148, 13
+    RTEXT "—", LAT_FIRST + 8, 165, 106, 50, 13
+    RTEXT "—", LAT_FIRST + 9, 222, 106, 50, 13
+    LTEXT "Present 呼び出し時間", -1, 14, 123, 148, 13
+    RTEXT "—", LAT_FIRST + 10, 165, 123, 50, 13
+    RTEXT "—", LAT_FIRST + 11, 222, 123, 50, 13
+    LTEXT "受信間隔", -1, 14, 140, 148, 13
+    RTEXT "—", LAT_FIRST + 12, 165, 140, 50, 13
+    RTEXT "—", LAT_FIRST + 13, 222, 140, 50, 13
+    LTEXT "", LAT_COUNTS, 12, 163, 265, 15
+    LTEXT "受信は Viewer が映像を受け取った時点です。\nボード内部・画面表示までの遅延は含みません。", -1, 12, 180, 265, 26
+    PUSHBUTTON "計測をリセット", LAT_RESET, 120, 207, 84, 19
+    PUSHBUTTON "閉じる", IDCANCEL, 210, 207, 66, 19
+END
+
 1 VERSIONINFO
 FILEVERSION 0,1,5,0
 PRODUCTVERSION 0,1,5,0

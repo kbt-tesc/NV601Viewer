@@ -31,4 +31,8 @@
 #define BOARD_REFRESH 236
 #define AI_INSTALL 237
 #define KEEP_AWAKE 238
+#define LAT_DIALOG 240
+#define LAT_RESET 241
+#define LAT_COUNTS 242
+#define LAT_FIRST 250
 #define IDI_VIEWER 101

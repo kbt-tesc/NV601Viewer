@@ -6,6 +6,7 @@ struct Receiver final
     std::mutex lock;
     HANDLE ready = CreateEvent(nullptr, FALSE, FALSE, nullptr);
     ComPtr<IMFSample> latest;
+    latency::Frame timing;
     HRESULT status = S_OK;
     IMFSourceReader *source = nullptr;
     unsigned arrivals = 0;
@@ -32,6 +33,7 @@ struct Receiver final
             status = E_FAIL;
         if (sample)
         {
+            timing = latency::arrival(timing, latest.Get() != nullptr);
             latest = sample;
             arrivals++;
         }

@@ -10,6 +10,7 @@ struct Slot
     HRESULT result = S_OK;
     unsigned long long serial{};
     ComPtr<IMFSample> input;
+    latency::Frame timing;
     ~Slot()
     {
         stop = true;
@@ -36,13 +37,19 @@ struct Slot
                     if (stop)
                         break;
                     ComPtr<IMFMediaBuffer> buf;
+                    if (timing.session)
+                        timing.buffer = latency::Clock::now();
                     ok(input->ConvertToContiguousBuffer(&buf));
                     BYTE *ptr;
                     DWORD size;
                     ok(buf->Lock(&ptr, nullptr, &size));
                     try
                     {
+                        if (timing.session)
+                            timing.processing = latency::Clock::now();
                         valid = decoder.decode(ptr, size);
+                        if (timing.session)
+                            timing.ready = latency::Clock::now();
                     }
                     catch (...)
                     {

@@ -75,6 +75,7 @@ static_assert(std::size(modes) <= 32);
 constexpr UINT panelClosed = WM_APP + 1;
 #include "Settings.h"
 #include "AiControl.h"
+#include "Latency.h"
 #include "receiver.h"
 struct Source
 {
@@ -177,6 +178,7 @@ float4 ps(float4 pos:SV_Position,float2 uv:TEXCOORD):SV_Target{
 #include "Slot.h"
 struct Screen
 {
+    latency::GpuTimer gpuTimer;
     ComPtr<ID3D11Device> gpu;
     ComPtr<ID3D11DeviceContext> dc;
     ComPtr<IDXGISwapChain3> swap;
@@ -269,8 +271,10 @@ struct Screen
         ok(gpu->CreateSamplerState(&sd, &sampler));
         dc->PSSetSamplers(0, 1, sampler.GetAddressOf());
     }
-    bool draw(BYTE *p, DWORD len)
+    bool draw(BYTE *p, DWORD len, latency::Frame &timing)
     {
+        if (timing.session)
+            timing.processing = latency::Clock::now();
         if (nv)
         {
             if (!nv->decode(p, len))
@@ -284,9 +288,11 @@ struct Screen
             dc->UpdateSubresource(planes[0].Get(), 0, nullptr, p, pitch, 0);
             dc->UpdateSubresource(planes[1].Get(), 0, nullptr, p + pitch * m.h, pitch, 0);
         }
-        return present(0);
+        if (timing.session)
+            timing.ready = latency::Clock::now();
+        return present(0, timing);
     }
-    bool present(int base)
+    bool present(int base, const latency::Frame &timing)
     {
         std::lock_guard guard(interop);
         RECT r{};
@@ -301,9 +307,15 @@ struct Screen
             dc->ClearRenderTargetView(target.Get(), black);
         ID3D11ShaderResourceView *tex[] = {views[base].Get(), views[base + 1].Get()};
         dc->PSSetShaderResources(0, 2, tex);
+        bool measureGpu = gpuTimer.begin(gpu.Get(), dc.Get(), timing.session);
         dc->Draw(3, 0);
+        if (measureGpu)
+            gpuTimer.end(dc.Get());
         bool immediate = tearing && vrr;
+        auto submit = timing.session ? latency::Clock::now() : latency::Time{};
         ok(swap->Present(immediate ? 0 : 1, immediate ? DXGI_PRESENT_ALLOW_TEARING : 0));
+        if (timing.session)
+            latency::submitted(timing, submit, latency::Clock::now());
         return true;
     }
 };
@@ -324,6 +336,7 @@ void video()
             s.open(modes[id]);
             Screen screen;
             screen.open(modes[id]);
+            latency::reset(true, true);
             auto start = GetTickCount64();
             int frames = 0;
             auto &cb = *s.cb.Get();
@@ -360,16 +373,22 @@ void video()
                     if (slot.valid && slot.serial > displayed)
                     {
                         displayed = slot.serial;
-                        frames += screen.present(2 * which);
+                        frames += screen.present(2 * which, slot.timing);
                     }
+                    else
+                        latency::drop(slot.timing);
                 }
                 else
                 {
                     last = GetTickCount64();
+                    latency::Frame timing;
                     {
                         std::lock_guard guard(cb.lock);
                         ok(cb.status);
                         sample.Swap(cb.latest);
+                        timing = cb.timing;
+                        if (timing.session)
+                            timing.picked = latency::Clock::now();
                     }
                     if (!sample)
                         continue;
@@ -380,14 +399,19 @@ void video()
                             {
                                 slot.busy = true;
                                 slot.serial = ++serial;
+                                slot.timing = timing;
                                 slot.input.Swap(sample);
                                 SetEvent(slot.request);
                                 break;
                             }
+                        if (sample)
+                            latency::drop(timing);
                     }
                     else
                     {
                         ComPtr<IMFMediaBuffer> buf;
+                        if (timing.session)
+                            timing.buffer = latency::Clock::now();
                         ok(sample->ConvertToContiguousBuffer(&buf));
                         BYTE *p;
                         DWORD size;
@@ -395,7 +419,7 @@ void video()
                         bool rendered = false;
                         try
                         {
-                            rendered = screen.draw(p, size);
+                            rendered = screen.draw(p, size, timing);
                         }
                         catch (...)
                         {
@@ -404,6 +428,8 @@ void video()
                         }
                         buf->Unlock();
                         frames += rendered;
+                        if (!rendered)
+                            latency::drop(timing);
                     }
                 }
                 auto now = GetTickCount64();
@@ -567,7 +593,7 @@ struct FullscreenCursor
 
     bool eligible(HWND h, bool full) const
     {
-        return full && !options.dlg && !ai::panel && GetForegroundWindow() == h && !IsIconic(h);
+        return full && !options.dlg && !ai::panel && !latency::panel && GetForegroundWindow() == h && !IsIconic(h);
     }
     void reset(HWND h, bool arm)
     {
@@ -653,7 +679,7 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
     switch (msg)
     {
     case WM_ACTIVATE:
-        cursor.reset(h, full && LOWORD(key) != WA_INACTIVE && !options.dlg && !ai::panel);
+        cursor.reset(h, full && LOWORD(key) != WA_INACTIVE && !options.dlg && !ai::panel && !latency::panel);
         return DefWindowProc(h, msg, key, l);
     case panelClosed:
         cursor.reset(h, cursor.eligible(h, full));
@@ -724,6 +750,21 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
         return 0;
     default:
         return DefWindowProc(h, msg, key, l);
+    }
+    if (key == VK_F6)
+    {
+        if (latency::panel)
+            DestroyWindow(latency::panel);
+        else
+        {
+            latency::panel = CreateDialog(GetModuleHandle(nullptr), MAKEINTRESOURCE(LAT_DIALOG), h, latency::dialog);
+            if (latency::panel)
+            {
+                cursor.reset(h, false);
+                ShowWindow(latency::panel, SW_SHOW);
+            }
+        }
+        return 0;
     }
     if (key == BOARD_DIALOG || key == VK_F4)
     {
@@ -848,6 +889,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
     AppendMenu(menu, MF_STRING, VK_F8, L"常に手前に表示 (F8)");
     AppendMenu(menu, MF_STRING, VK_F11, L"全画面  (F11)");
     AppendMenu(menu, MF_STRING, AI_DIALOG, L"AI Pixel+  (F3)");
+    AppendMenu(menu, MF_STRING, VK_F6, L"遅延計測 (F6)");
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, TRUE, 0, GetDpiForSystem());
     window = CreateWindow(wc.lpszClassName, L"NV601 Viewer", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
                           r.right - r.left, r.bottom - r.top, nullptr, menu, inst, nullptr);
@@ -889,13 +931,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
     MSG msg;
     while (!quit && GetMessage(&msg, nullptr, 0, 0) > 0)
     {
-        if (msg.message == WM_KEYDOWN && (msg.wParam == VK_F2 || msg.wParam == VK_F3 || msg.wParam == VK_F4 || msg.wParam == VK_F8))
+        if (msg.message == WM_KEYDOWN && (msg.wParam == VK_F2 || msg.wParam == VK_F3 || msg.wParam == VK_F4 ||
+                                          msg.wParam == VK_F6 || msg.wParam == VK_F8))
         {
             if (!(msg.lParam & (1 << 30)))
                 SendMessage(window, WM_COMMAND, msg.wParam, 0);
             continue;
         }
         if ((options.dlg && IsDialogMessage(options.dlg, &msg)) ||
+            (latency::panel && IsDialogMessage(latency::panel, &msg)) ||
             (ai::panel && IsDialogMessage(ai::panel, &msg)))
             continue;
         TranslateMessage(&msg);
