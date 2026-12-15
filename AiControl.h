@@ -229,6 +229,8 @@ const wchar_t *error(int code)
 HWND panel{};
 INT_PTR CALLBACK dialog(HWND dlg, UINT msg, WPARAM w, LPARAM)
 {
+    if (preferences::suppressScreenSaver(msg, w))
+        return TRUE;
     auto combo = [&](int control, UINT action, int i = 0) {
         return int(SendDlgItemMessage(dlg, control, action, i, 0));
     };

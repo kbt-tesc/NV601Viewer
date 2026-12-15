@@ -46,9 +46,35 @@ struct State
     Position normal{}, settings{}, ai{};
 };
 State state;
+// Separate value so existing StateV1 blobs keep their exact layout.
+bool keepAwake = true;
+bool powerRequestActive = false;
+
+// SetThreadExecutionState belongs to the calling thread. Always use the UI thread.
+bool setPowerRequest(bool enable)
+{
+    if (powerRequestActive == enable)
+        return true;
+    EXECUTION_STATE flags = ES_CONTINUOUS;
+    if (enable)
+        flags |= ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED;
+    if (!SetThreadExecutionState(flags))
+        return false;
+    powerRequestActive = enable;
+    return true;
+}
+
+bool suppressScreenSaver(UINT msg, WPARAM command)
+{
+    return msg == WM_SYSCOMMAND && powerRequestActive && (command & 0xfff0) == SC_SCREENSAVE &&
+           !(command & SCF_ISSECURE);
+}
 
 void load()
 {
+    DWORD enabled = 1, size = sizeof(enabled);
+    keepAwake = RegGetValue(HKEY_CURRENT_USER, key, L"KeepAwake", RRF_RT_REG_DWORD, nullptr,
+                            &enabled, &size) != ERROR_SUCCESS || enabled != 0;
     State saved{};
     DWORD bytes = sizeof(saved);
     if (RegGetValue(HKEY_CURRENT_USER, key, L"StateV1", RRF_RT_REG_BINARY, nullptr, &saved, &bytes) !=
@@ -79,5 +105,7 @@ void save(HWND h, int percent)
     state.allowVrr = vrr;
     state.topmost = (GetWindowLongPtr(h, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
     RegSetKeyValue(HKEY_CURRENT_USER, key, L"StateV1", REG_BINARY, &state, sizeof(state));
+    DWORD enabled = keepAwake;
+    RegSetKeyValue(HKEY_CURRENT_USER, key, L"KeepAwake", REG_DWORD, &enabled, sizeof(enabled));
 }
 } // namespace preferences

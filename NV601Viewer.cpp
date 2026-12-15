@@ -645,6 +645,8 @@ void showPanel(bool isAI)
 }
 LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
 {
+    if (preferences::suppressScreenSaver(msg, key))
+        return 0;
     static WINDOWPLACEMENT wp{sizeof(wp)};
     static bool full = false;
     static HMENU bar = nullptr;
@@ -864,6 +866,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
         ShowWindow(window, SW_SHOWNORMAL);
     if (saved.topmost)
         SendMessage(window, WM_COMMAND, VK_F8, 0);
+    if (!preferences::setPowerRequest(preferences::keepAwake))
+        MessageBox(window, L"自動消灯とスリープを抑制できませんでした。", L"NV601 Viewer", MB_OK | MB_ICONWARNING);
     SetTimer(window, 1, 500, nullptr);
     std::thread v(video), a(audio);
 #ifdef CHECK_MODES
@@ -897,6 +901,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR args, int)
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
+    preferences::setPowerRequest(false);
     quit = true;
     while (WaitForSingleObject(v.native_handle(), 10) == WAIT_TIMEOUT)
     {

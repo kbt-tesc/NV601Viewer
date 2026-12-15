@@ -86,6 +86,8 @@ struct Picker
     std::vector<std::wstring> ids;
     static INT_PTR CALLBACK dialog(HWND dlg, UINT msg, WPARAM w, LPARAM l)
     {
+        if (preferences::suppressScreenSaver(msg, w))
+            return TRUE;
         auto self = (Picker *)GetWindowLongPtr(dlg, DWLP_USER);
         if (msg == WM_INITDIALOG)
         {

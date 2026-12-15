@@ -125,6 +125,8 @@ struct Options
 };
 INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
 {
+    if (preferences::suppressScreenSaver(msg, w))
+        return TRUE;
     auto data = (Options *)GetWindowLongPtr(dlg, DWLP_USER);
     if (msg == WM_INITDIALOG)
     {
@@ -138,6 +140,7 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
         data->add(RESOLUTION, L"1920 × 1080   (Full HD)", 1080, m.h == 1080);
         CheckDlgButton(dlg, HDRBOX, m.format == MFVideoFormat_P010);
         CheckDlgButton(dlg, VRRBOX, vrr);
+        CheckDlgButton(dlg, KEEP_AWAKE, preferences::powerRequestActive);
         CheckDlgButton(dlg, MUTEBOX, mute);
         SendDlgItemMessage(dlg, VOLUMEBOX, TBM_SETRANGE, TRUE, MAKELONG(0, 200));
         SendDlgItemMessage(dlg, VOLUMEBOX, TBM_SETTICFREQ, 50, 0);
@@ -200,6 +203,18 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
     if (msg != WM_COMMAND || !data)
         return FALSE;
     int id = LOWORD(w);
+    if (id == KEEP_AWAKE)
+    {
+        bool enable = IsDlgButtonChecked(dlg, KEEP_AWAKE) == BST_CHECKED;
+        if (preferences::setPowerRequest(enable))
+            preferences::keepAwake = enable;
+        else
+        {
+            CheckDlgButton(dlg, KEEP_AWAKE, preferences::powerRequestActive);
+            MessageBox(dlg, L"自動消灯とスリープの抑制を変更できませんでした。", L"NV601 Viewer", MB_OK | MB_ICONWARNING);
+        }
+        return TRUE;
+    }
     if (id == REC_WINDOWS)
     {
         auto result = ShellExecuteW(dlg, L"open", L"ms-settings:sound", nullptr, nullptr, SW_SHOWNORMAL);
