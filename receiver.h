@@ -1,4 +1,45 @@
 #include <mutex>
+// Keep native, tightly packed NV12/P010 planes in place while D3D reads them.
+struct LockedFrame
+{
+    ComPtr<IMFMediaBuffer> buffer;
+    ComPtr<IMF2DBuffer2> surface;
+    BYTE *data{};
+    DWORD size{};
+
+    LockedFrame(IMFSample *sample, const Mode &m)
+    {
+        DWORD count{};
+        if ((m.format == MFVideoFormat_NV12 || m.format == MFVideoFormat_P010) &&
+            SUCCEEDED(sample->GetBufferCount(&count)) && count == 1 &&
+            SUCCEEDED(sample->GetBufferByIndex(0, &buffer)) && SUCCEEDED(buffer.As(&surface)))
+        {
+            LONG stride{};
+            BYTE *start{};
+            if (SUCCEEDED(surface->Lock2DSize(MF2DBuffer_LockFlags_Read, &data, &stride, &start, &size)))
+            {
+                const UINT pitch = m.w * (m.format == MFVideoFormat_P010 ? 2u : 1u);
+                if (data && data == start && stride == LONG(pitch) && size >= pitch * m.h * 3 / 2)
+                    return;
+                ok(surface->Unlock2D());
+            }
+        }
+        // Compressed samples, padded rows and unsupported layouts use the packed copy.
+        surface.Reset();
+        ok(sample->ConvertToContiguousBuffer(buffer.ReleaseAndGetAddressOf()));
+        ok(buffer->Lock(&data, nullptr, &size));
+    }
+    LockedFrame(const LockedFrame &) = delete;
+    LockedFrame &operator=(const LockedFrame &) = delete;
+    ~LockedFrame()
+    {
+        if (surface)
+            surface->Unlock2D();
+        else
+            buffer->Unlock();
+    }
+};
+
 struct Receiver final
     : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
                                    IMFSourceReaderCallback>

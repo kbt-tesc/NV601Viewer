@@ -409,24 +409,10 @@ void video()
                     }
                     else
                     {
-                        ComPtr<IMFMediaBuffer> buf;
                         if (timing.session)
                             timing.buffer = latency::Clock::now();
-                        ok(sample->ConvertToContiguousBuffer(&buf));
-                        BYTE *p;
-                        DWORD size;
-                        ok(buf->Lock(&p, nullptr, &size));
-                        bool rendered = false;
-                        try
-                        {
-                            rendered = screen.draw(p, size, timing);
-                        }
-                        catch (...)
-                        {
-                            buf->Unlock();
-                            throw;
-                        }
-                        buf->Unlock();
+                        LockedFrame frame(sample.Get(), screen.m);
+                        bool rendered = screen.draw(frame.data, frame.size, timing);
                         frames += rendered;
                         if (!rendered)
                             latency::drop(timing);
