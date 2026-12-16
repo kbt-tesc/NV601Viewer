@@ -95,7 +95,7 @@ NV601 と RTX 5080 を使い、各条件で約5秒間、受信から Present 直
 
 ## 映像の設定（F2）
 
-### NVIDIA Image Scaling で 4K に拡大する（試験版）
+### NVIDIA Image Scaling で 4K に拡大する（v0.2.1 以降）
 
 1. **F2** で取り込み解像度を **1920 × 1080** または **2560 × 1440** にします。
 2. **NIS で 4K に拡大** をオンにし、鮮鋭度を調整します。初期値はオフ・30% です。
@@ -103,7 +103,7 @@ NV601 と RTX 5080 を使い、各条件で約5秒間、受信から Present 直
 
 Viewer が GPU 上で 3840 × 2160 に拡大します。Windows の解像度や NVIDIA App の設定を変更する必要はありません。NV12・MJPEG と HDR10 の P010 に対応します。小さなウィンドウでも 4K に拡大してから表示するので、GPU 負荷を抑えたいときはオフにしてください。
 
-鮮鋭度を 0% にしても拡大処理は続きます。輪郭が強すぎるときは鮮鋭度を下げてください。4K 入力時は自動的に拡大を休止し、1080p・1440p に戻すと設定が再び有効になります。「NIS 利用不可」と表示された場合は通常表示を続けます。
+鮮鋭度を 0% にしても拡大処理は続きます。輪郭が強すぎるときは鮮鋭度を下げてください。4K 入力時は自動的に拡大を休止し、1080p・1440p に戻すと設定が再び有効になります。NIS をオンにした時点で利用できるかを確認します。「NIS 利用不可」と表示された場合は通常表示を続けます。
 
 ### 映像形式と対応解像度
 
@@ -213,15 +213,15 @@ EXE に Windows のコード署名は付いていません。SmartScreen の警�
 ダウンロード先で PowerShell を開き、ファイル名を取得した版に合わせて実行します。2行目は GitHub CLI で GitHub Actions の署名付きビルド来歴を検証する場合に使います。
 
 ```powershell
-Get-FileHash .\NV601Viewer-v0.2.0-windows-x64.zip -Algorithm SHA256
-gh attestation verify .\NV601Viewer-v0.2.0-windows-x64.zip --repo kbt-tesc/NV601Viewer
+Get-FileHash .\NV601Viewer-v0.2.1-windows-x64.zip -Algorithm SHA256
+gh attestation verify .\NV601Viewer-v0.2.1-windows-x64.zip --repo kbt-tesc/NV601Viewer
 ```
 
 ## ビルドとクレジット
 
 Visual Studio 2022 の C++ x64 ビルドツールと Windows SDK をインストールし、リポジトリ直下で `.\build.cmd` を実行します。アプリと USB 確認ツールが生成されます。
 
-試験版は Windows SDK の `fxc.exe` で [NVIDIA Image Scaling SDK](https://github.com/NVIDIAGameWorks/NVIDIAImageScaling) の SDR 用と HDR10 用シェーダーをコンパイルし、EXE に埋め込みます。ライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記載しています。
+Windows SDK の `fxc.exe` で [NVIDIA Image Scaling SDK](https://github.com/NVIDIAGameWorks/NVIDIAImageScaling) の SDR 用と HDR10 用シェーダーをコンパイルし、EXE に埋め込みます。ライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記載しています。
 
 - 開発クレジット（作者申告）　GPT-6.3 Astra Effort medium
 - [FFmpeg nv-codec-headers n13.0.19.0](https://github.com/FFmpeg/nv-codec-headers/tree/n13.0.19.0/include/ffnvcodec) のヘッダーを使用しています。配布条件は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記載しています。
