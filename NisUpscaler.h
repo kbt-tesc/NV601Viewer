@@ -3,6 +3,21 @@
 #include "dist/NisSDR.inc"
 #include "dist/NisPQ.inc"
 
+inline ComPtr<ID3D11PixelShader> makeCopyShader(ID3D11Device* gpu)
+{
+    ComPtr<ID3D11PixelShader> copy;
+    const char source[] = R"(
+        Texture2D image : register(t0);
+        SamplerState linearClamp : register(s0);
+        float4 main(float4 pos:SV_Position, float2 uv:TEXCOORD):SV_Target {
+            return float4(image.Sample(linearClamp, uv).rgb, 1);
+        })";
+    ComPtr<ID3DBlob> ps;
+    ok(D3DCompile(source, sizeof(source)-1, nullptr, nullptr, nullptr, "main", "ps_5_0", 0, 0, &ps, nullptr));
+    ok(gpu->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &copy));
+    return copy;
+}
+
 struct NisUpscaler
 {
     static constexpr UINT width = 3840, height = 2160;
@@ -17,15 +32,7 @@ struct NisUpscaler
     void open(ID3D11Device *gpu, Mode m, bool hdr)
     {
         ok(gpu->CreateComputeShader(hdr ? nisPQ : nisSDR, hdr ? sizeof(nisPQ) : sizeof(nisSDR), nullptr, &scaler));
-        const char source[] = R"(
-            Texture2D image : register(t0);
-            SamplerState linearClamp : register(s0);
-            float4 main(float4 pos:SV_Position, float2 uv:TEXCOORD):SV_Target {
-                return float4(image.Sample(linearClamp, uv).rgb, 1);
-            })";
-        ComPtr<ID3DBlob> ps;
-        ok(D3DCompile(source, sizeof(source)-1, nullptr, nullptr, nullptr, "main", "ps_5_0", 0, 0, &ps, nullptr));
-        ok(gpu->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &copy));
+        copy = makeCopyShader(gpu);
 
         D3D11_BUFFER_DESC buffer{};
         buffer.ByteWidth = sizeof(NISConfig);

@@ -48,18 +48,46 @@ bool hdrEnabled()
         }
     }
 }
+// NVIDIA's driver setting is undocumented. Only an explicit zero means off.
+bool vsrDisabled()
+{
+    constexpr wchar_t prefix[] = L"\\Registry\\Machine\\";
+    DISPLAY_DEVICE display{sizeof(display)};
+    for (DWORD index = 0; EnumDisplayDevices(nullptr, index, &display, 0); ++index)
+    {
+        if (!(display.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE))
+            continue;
+        if (_wcsnicmp(display.DeviceID, L"PCI\\VEN_10DE", 12) != 0 ||
+            _wcsnicmp(display.DeviceKey, prefix, std::size(prefix) - 1) != 0)
+            return false;
+        DWORD value{}, bytes = sizeof(value);
+        return RegGetValue(HKEY_LOCAL_MACHINE, display.DeviceKey + std::size(prefix) - 1,
+                           L"_User_Global_VAL_SuperResolution", RRF_RT_REG_DWORD, nullptr, &value, &bytes)
+                   == ERROR_SUCCESS && bytes == sizeof(value) && value == 0;
+    }
+    return false;
+}
 struct Options
 {
     HWND dlg;
     unsigned mask;
     Meter meter;
     RecordingGain recordingGain;
+    void refreshWarning()
+    {
+        bool warn = get(UPSCALE_MODE) == preferences::Rtx &&
+                    IsWindowEnabled(GetDlgItem(dlg, UPSCALE_MODE)) && vsrDisabled();
+        ShowWindow(GetDlgItem(dlg, VSR_WARNING), warn ? SW_SHOWNA : SW_HIDE);
+    }
     void refreshNis()
     {
         int height = get(RESOLUTION);
         bool supported = height == 1080 || height == 1440;
-        bool enabled = supported && IsDlgButtonChecked(dlg, NIS_ENABLE) == BST_CHECKED;
-        EnableWindow(GetDlgItem(dlg, NIS_ENABLE), supported);
+        bool enabled = supported && get(UPSCALE_MODE) == preferences::Nis;
+        EnableWindow(GetDlgItem(dlg, UPSCALE_MODE), supported);
+        for (int id : {NIS_LABEL, NIS_SHARP, NIS_LEVEL})
+            ShowWindow(GetDlgItem(dlg, id), get(UPSCALE_MODE) == preferences::Rtx ? SW_HIDE : SW_SHOWNA);
+        refreshWarning();
         EnableWindow(GetDlgItem(dlg, NIS_SHARP), enabled);
         auto level = SendDlgItemMessage(dlg, NIS_SHARP, TBM_GETPOS, 0, 0);
         SetDlgItemText(dlg, NIS_LEVEL, enabled ? (std::to_wstring(level) + L"%").c_str() : L"—");
@@ -129,6 +157,8 @@ struct Options
             : !valid ? L"この接続では選べない組み合わせです。\r\n解像度または HDR の設定を変更してください。"
             : !ready
                 ? L"この画面で Windows の HDR を有効にしてください。\r\n入力信号も HDR10 に設定してください。"
+            : height != 2160 && get(UPSCALE_MODE) == preferences::Rtx
+                ? L"RTX VSR は NV12 と HDR10（P010）に対応します。\r\nHDR10 使用時は入力信号も HDR10（PQ）にしてください。"
             : hdr ? L"入力信号は HDR10（PQ）に設定してください。\r\n「適用」で画面を開いたまま反映できます。"
                   : L"接続中の NV601 "
                     L"が対応する候補を表示しています。\r\n「適用」で画面を開いたまま反映できます。");
@@ -151,7 +181,10 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
         data->add(RESOLUTION, L"1920 × 1080   (Full HD)", 1080, m.h == 1080);
         CheckDlgButton(dlg, HDRBOX, m.format == MFVideoFormat_P010);
         CheckDlgButton(dlg, VRRBOX, vrr);
-        CheckDlgButton(dlg, NIS_ENABLE, preferences::nisEnabled);
+        int method = preferences::upscale;
+        data->add(UPSCALE_MODE, L"オフ", preferences::Off, method == preferences::Off);
+        data->add(UPSCALE_MODE, L"NVIDIA NIS", preferences::Nis, method == preferences::Nis);
+        data->add(UPSCALE_MODE, L"RTX VSR", preferences::Rtx, method == preferences::Rtx);
         SendDlgItemMessage(dlg, NIS_SHARP, TBM_SETRANGE, TRUE, MAKELONG(0, 100));
         SendDlgItemMessage(dlg, NIS_SHARP, TBM_SETPOS, TRUE, preferences::nisSharpness.load());
         CheckDlgButton(dlg, KEEP_AWAKE, preferences::powerRequestActive);
@@ -182,6 +215,12 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
             data->refreshNis();
         return TRUE;
     }
+    if (msg == WM_CTLCOLORSTATIC && GetDlgCtrlID((HWND)l) == VSR_WARNING)
+    {
+        SetTextColor((HDC)w, RGB(190, 0, 0));
+        SetBkMode((HDC)w, TRANSPARENT);
+        return (INT_PTR)GetSysColorBrush(COLOR_3DFACE);
+    }
     if (msg == WM_DRAWITEM && w == LEVELBOX && data)
     {
         data->meter.draw(*reinterpret_cast<DRAWITEMSTRUCT *>(l));
@@ -191,6 +230,7 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
     {
         if (w == 2)
         {
+            data->refreshWarning();
             data->recordingGain.refresh(dlg);
             return TRUE;
         }
@@ -219,9 +259,9 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
     if (msg != WM_COMMAND || !data)
         return FALSE;
     int id = LOWORD(w);
-    if (id == NIS_ENABLE)
+    if (id == UPSCALE_MODE && HIWORD(w) == CBN_SELCHANGE)
     {
-        data->refreshNis();
+        data->refresh(id);
         return TRUE;
     }
     if (id == KEEP_AWAKE)
@@ -271,7 +311,8 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
         }
         vrr = IsDlgButtonChecked(dlg, VRRBOX) == BST_CHECKED;
         preferences::nisSharpness = int(SendDlgItemMessage(dlg, NIS_SHARP, TBM_GETPOS, 0, 0));
-        preferences::nisEnabled = IsDlgButtonChecked(dlg, NIS_ENABLE) == BST_CHECKED;
+        preferences::upscale = data->get(UPSCALE_MODE);
+        ++preferences::applyId;
 
         mode = i;
         if (id == IDOK)

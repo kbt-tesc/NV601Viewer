@@ -31,9 +31,11 @@
 #define BOARD_REFRESH 236
 #define AI_INSTALL 237
 #define KEEP_AWAKE 238
-#define NIS_ENABLE 270
+#define UPSCALE_MODE 270
 #define NIS_SHARP 271
 #define NIS_LEVEL 272
+#define NIS_LABEL 273
+#define VSR_WARNING 274
 #define LAT_DIALOG 240
 #define LAT_RESET 241
 #define LAT_COUNTS 242

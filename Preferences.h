@@ -48,7 +48,9 @@ struct State
 State state;
 // Separate value so existing StateV1 blobs keep their exact layout.
 bool keepAwake = true;
-std::atomic<bool> nisEnabled{};
+enum Method { Off, Nis, Rtx };
+std::atomic<int> upscale{};
+std::atomic<unsigned> applyId{};
 std::atomic<int> nisSharpness{30};
 bool powerRequestActive = false;
 
@@ -78,9 +80,13 @@ void load()
     if (RegGetValue(HKEY_CURRENT_USER, key, L"Nis4K", RRF_RT_REG_DWORD, nullptr, &nis, &bytesNis) ==
             ERROR_SUCCESS && (nis & ~0x1ffu) == 0 && (nis & 255) <= 100)
     {
-        nisEnabled = (nis & 256) != 0;
+        upscale = (nis & 256) ? Nis : Off;
         nisSharpness = nis & 255;
     }
+    DWORD method{}, bytesMethod = sizeof(method);
+    if (RegGetValue(HKEY_CURRENT_USER, key, L"ExperimentalUpscale", RRF_RT_REG_DWORD, nullptr,
+                    &method, &bytesMethod) == ERROR_SUCCESS && method <= Rtx)
+        upscale = method;
     DWORD enabled = 1, size = sizeof(enabled);
     keepAwake = RegGetValue(HKEY_CURRENT_USER, key, L"KeepAwake", RRF_RT_REG_DWORD, nullptr,
                             &enabled, &size) != ERROR_SUCCESS || enabled != 0;
@@ -116,7 +122,9 @@ void save(HWND h, int percent)
     RegSetKeyValue(HKEY_CURRENT_USER, key, L"StateV1", REG_BINARY, &state, sizeof(state));
     DWORD enabled = keepAwake;
     RegSetKeyValue(HKEY_CURRENT_USER, key, L"KeepAwake", REG_DWORD, &enabled, sizeof(enabled));
-    DWORD nis = (nisEnabled ? 256 : 0) | nisSharpness.load();
+    DWORD method = upscale.load();
+    RegSetKeyValue(HKEY_CURRENT_USER, key, L"ExperimentalUpscale", REG_DWORD, &method, sizeof(method));
+    DWORD nis = (method == Nis ? 256 : 0) | nisSharpness.load();
     RegSetKeyValue(HKEY_CURRENT_USER, key, L"Nis4K", REG_DWORD, &nis, sizeof(nis));
 }
 } // namespace preferences
