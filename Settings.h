@@ -54,6 +54,16 @@ struct Options
     unsigned mask;
     Meter meter;
     RecordingGain recordingGain;
+    void refreshNis()
+    {
+        int height = get(RESOLUTION);
+        bool supported = height == 1080 || height == 1440;
+        bool enabled = supported && IsDlgButtonChecked(dlg, NIS_ENABLE) == BST_CHECKED;
+        EnableWindow(GetDlgItem(dlg, NIS_ENABLE), supported);
+        EnableWindow(GetDlgItem(dlg, NIS_SHARP), enabled);
+        auto level = SendDlgItemMessage(dlg, NIS_SHARP, TBM_GETPOS, 0, 0);
+        SetDlgItemText(dlg, NIS_LEVEL, enabled ? (std::to_wstring(level) + L"%").c_str() : L"—");
+    }
     int get(int control)
     {
         auto idx = SendDlgItemMessage(dlg, control, CB_GETCURSEL, 0, 0);
@@ -68,6 +78,7 @@ struct Options
     }
     void refresh(int changed)
     {
+        refreshNis();
         unsigned height = get(RESOLUTION);
         bool hdr = IsDlgButtonChecked(dlg, HDRBOX) == BST_CHECKED;
         int old = get(FORMATBOX);
@@ -140,6 +151,9 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
         data->add(RESOLUTION, L"1920 × 1080   (Full HD)", 1080, m.h == 1080);
         CheckDlgButton(dlg, HDRBOX, m.format == MFVideoFormat_P010);
         CheckDlgButton(dlg, VRRBOX, vrr);
+        CheckDlgButton(dlg, NIS_ENABLE, preferences::nisEnabled);
+        SendDlgItemMessage(dlg, NIS_SHARP, TBM_SETRANGE, TRUE, MAKELONG(0, 100));
+        SendDlgItemMessage(dlg, NIS_SHARP, TBM_SETPOS, TRUE, preferences::nisSharpness.load());
         CheckDlgButton(dlg, KEEP_AWAKE, preferences::powerRequestActive);
         CheckDlgButton(dlg, MUTEBOX, mute);
         SendDlgItemMessage(dlg, VOLUMEBOX, TBM_SETRANGE, TRUE, MAKELONG(0, 200));
@@ -164,6 +178,8 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
         }
         else if ((HWND)l == GetDlgItem(dlg, VOLUMEBOX))
             volumeLabel(dlg);
+        else if ((HWND)l == GetDlgItem(dlg, NIS_SHARP))
+            data->refreshNis();
         return TRUE;
     }
     if (msg == WM_DRAWITEM && w == LEVELBOX && data)
@@ -203,6 +219,11 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
     if (msg != WM_COMMAND || !data)
         return FALSE;
     int id = LOWORD(w);
+    if (id == NIS_ENABLE)
+    {
+        data->refreshNis();
+        return TRUE;
+    }
     if (id == KEEP_AWAKE)
     {
         bool enable = IsDlgButtonChecked(dlg, KEEP_AWAKE) == BST_CHECKED;
@@ -249,6 +270,8 @@ INT_PTR CALLBACK settingsProc(HWND dlg, UINT msg, WPARAM w, LPARAM l)
             return TRUE;
         }
         vrr = IsDlgButtonChecked(dlg, VRRBOX) == BST_CHECKED;
+        preferences::nisSharpness = int(SendDlgItemMessage(dlg, NIS_SHARP, TBM_GETPOS, 0, 0));
+        preferences::nisEnabled = IsDlgButtonChecked(dlg, NIS_ENABLE) == BST_CHECKED;
 
         mode = i;
         if (id == IDOK)

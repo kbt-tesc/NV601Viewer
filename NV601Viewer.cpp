@@ -177,8 +177,13 @@ float4 ps(float4 pos:SV_Position,float2 uv:TEXCOORD):SV_Target{
 }
 )";
 #include "Slot.h"
+#include "NisUpscaler.h"
+std::atomic<int> nisStatus{-1}; // -1 off, -2 unavailable, otherwise active sharpness
 struct Screen
 {
+    std::unique_ptr<NisUpscaler> nis;
+    ComPtr<ID3D11PixelShader> pixel;
+    bool nisRequested{};
     latency::GpuTimer gpuTimer;
     ComPtr<ID3D11Device> gpu;
     ComPtr<ID3D11DeviceContext> dc;
@@ -259,7 +264,6 @@ struct Screen
         ok(D3DCompile(shader, strlen(shader), nullptr, defs, nullptr, "vs", "vs_5_0", 0, 0, &vs, nullptr));
         ok(D3DCompile(shader, strlen(shader), nullptr, defs, nullptr, "ps", "ps_5_0", 0, 0, &ps, nullptr));
         ComPtr<ID3D11VertexShader> vertex;
-        ComPtr<ID3D11PixelShader> pixel;
         ok(gpu->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &vertex));
         ok(gpu->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &pixel));
         dc->VSSetShader(vertex.Get(), nullptr, 0);
@@ -271,6 +275,45 @@ struct Screen
         ComPtr<ID3D11SamplerState> sampler;
         ok(gpu->CreateSamplerState(&sd, &sampler));
         dc->PSSetSamplers(0, 1, sampler.GetAddressOf());
+        dc->CSSetSamplers(0, 1, sampler.GetAddressOf());
+    }
+    void configureNis(bool enable)
+    {
+        nisRequested = enable;
+        std::unique_ptr<NisUpscaler> next;
+        if (enable)
+        {
+            next = std::make_unique<NisUpscaler>();
+            try
+            {
+                next->open(gpu.Get(), m, hdr);
+            }
+            catch (HRESULT)
+            {
+                nisStatus = -2;
+                return;
+            }
+        }
+        if (!next && !nis)
+        {
+            nisStatus = -1;
+            return;
+        }
+        dc->OMSetRenderTargets(0, nullptr, nullptr);
+        target.Reset();
+        DXGI_SWAP_CHAIN_DESC1 desc{};
+        ok(swap->GetDesc1(&desc));
+        HRESULT hr = swap->ResizeBuffers(0, enable ? NisUpscaler::width : m.w,
+                                         enable ? NisUpscaler::height : m.h, DXGI_FORMAT_UNKNOWN, desc.Flags);
+        if (FAILED(hr) && !enable)
+            throw hr;
+        if (SUCCEEDED(hr))
+            nis = std::move(next);
+        ComPtr<ID3D11Texture2D> back;
+        ok(swap->GetBuffer(0, IID_PPV_ARGS(&back)));
+        ok(gpu->CreateRenderTargetView(back.Get(), nullptr, &target));
+        nisStatus = FAILED(hr) ? -2 : -1;
+        latency::reset(true, true);
     }
     bool draw(BYTE *p, DWORD len, latency::Frame &timing)
     {
@@ -296,20 +339,33 @@ struct Screen
     bool present(int base, const latency::Frame &timing)
     {
         std::lock_guard guard(interop);
+        bool enable = (m.h == 1080 || m.h == 1440) && preferences::nisEnabled;
+        if (enable != nisRequested)
+            configureNis(enable);
+        ID3D11ShaderResourceView *tex[] = {views[base].Get(), views[base + 1].Get()};
+        dc->PSSetShaderResources(0, 2, tex);
+        bool measureGpu = gpuTimer.begin(gpu.Get(), dc.Get(), timing.session);
+        if (nis)
+        {
+            int level = preferences::nisSharpness;
+            nis->run(dc.Get(), m, hdr, level);
+            if (nisStatus != level)
+                nisStatus = level;
+        }
         RECT r{};
         GetClientRect(window, &r);
         float ratio = r.bottom > 0 && r.right > 0 ? float(r.right) * m.h / (r.bottom * m.w) : 1;
-        float w = m.w / std::max(1.f, ratio), h = m.h * std::min(1.f, ratio);
-        D3D11_VIEWPORT vp{(m.w - w) / 2, (m.h - h) / 2, w, h, 0, 1};
+        float width = float(nis ? NisUpscaler::width : m.w), height = float(nis ? NisUpscaler::height : m.h);
+        float w = width / std::max(1.f, ratio), h = height * std::min(1.f, ratio);
+        D3D11_VIEWPORT vp{(width - w) / 2, (height - h) / 2, w, h, 0, 1};
         dc->RSSetViewports(1, &vp);
         dc->OMSetRenderTargets(1, target.GetAddressOf(), nullptr);
         const float black[4] = {};
         if (ratio != 1)
             dc->ClearRenderTargetView(target.Get(), black);
-        ID3D11ShaderResourceView *tex[] = {views[base].Get(), views[base + 1].Get()};
-        dc->PSSetShaderResources(0, 2, tex);
-        bool measureGpu = gpuTimer.begin(gpu.Get(), dc.Get(), timing.session);
         dc->Draw(3, 0);
+        if (nis)
+            dc->PSSetShader(pixel.Get(), nullptr, 0);
         if (measureGpu)
             gpuTimer.end(dc.Get());
         bool immediate = tearing && vrr;
@@ -329,6 +385,7 @@ void video()
         auto generation = boards::generation.load();
         int id = mode;
         videoError = 0;
+        nisStatus = -1;
         fps = 0;
         inputRate = 0;
         try
@@ -557,6 +614,11 @@ void title()
     else
         swprintf_s(info, L"受信 %d  描画 %d fps  %s", int(inputRate), int(fps),
                    tearing && vrr ? L"VRR許可" : L"VSync");
+    int level = nisStatus;
+    if (level >= 0)
+        wcscat_s(info, (L"  NIS 4K " + std::to_wstring(level) + L"%").c_str());
+    else if (level == -2)
+        wcscat_s(info, L"  NIS 利用不可");
     if (audioError)
         swprintf_s(sound, L"音声エラー %08X", unsigned(audioError));
     else if (audioState && !mute)
