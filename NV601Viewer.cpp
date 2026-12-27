@@ -668,7 +668,7 @@ void title()
         swprintf_s(sound, L"音量 %d%%", int(volume));
     else
         wcscpy_s(sound, mute ? L"消音" : L"音声準備中");
-    swprintf_s(text, L"NV601 Viewer   |   %s   |   %s   |   %s   |   右クリックで設定", modes[mode].name, info,
+    swprintf_s(text, L"NV601 Viewer   |   %s   |   %s   |   %s   |   右クリックでメニュー", modes[mode].name, info,
                sound);
     auto serial = boards::current();
     SetWindowText(window, serial.empty() ? L"NV601 Viewer  |  ボードを選択してください (F4)"
@@ -761,6 +761,57 @@ void showPanel(bool isAI)
     }
     SetWindowPos(panel, HWND_TOP, x, y, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
 }
+constexpr UINT sizeCommand = 400;
+constexpr int videoHeights[] = {720, 1080, 1440, 2160};
+SIZE presetOuterSize{};
+
+void resizeVideo(HWND h, int height)
+{
+    if (IsZoomed(h))
+        ShowWindow(h, SW_RESTORE);
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfo(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mi))
+        return;
+    const RECT &work = mi.rcWork;
+    // Measure again after resizing because the menu can wrap at high DPI.
+    for (int pass = 0; pass < 3; ++pass)
+    {
+        RECT rect{}, client{};
+        if (!GetWindowRect(h, &rect) || !GetClientRect(h, &client))
+            return;
+        LONG dx = height * 16 / 9 - client.right, dy = height - client.bottom;
+        if (!dx && !dy)
+            return;
+        LONG w = rect.right - rect.left + dx, total = rect.bottom - rect.top + dy;
+        LONG x = std::max(work.left, std::min(rect.left, work.right - w));
+        LONG y = std::max(work.top, std::min(rect.top, work.bottom - total));
+        presetOuterSize = {w, total};
+        BOOL changed = SetWindowPos(h, nullptr, x, y, w, total, SWP_NOZORDER | SWP_NOACTIVATE);
+        presetOuterSize = {};
+        if (!changed)
+            return;
+    }
+}
+
+HMENU viewerMenu(HWND h, bool full)
+{
+    HMENU menu = CreatePopupMenu(), sizes = CreatePopupMenu();
+    RECT client{};
+    GetClientRect(h, &client);
+    for (UINT i = 0; i < std::size(videoHeights); ++i)
+    {
+        int height = videoHeights[i], width = height * 16 / 9;
+        wchar_t label[48];
+        swprintf_s(label, L"%dp  (%d × %d)", height, width, height);
+        bool current = !full && client.right == width && client.bottom == height;
+        AppendMenu(sizes, MF_STRING | (current ? MF_CHECKED : 0), sizeCommand + i, label);
+    }
+    AppendMenu(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sizes), L"画面サイズ変更");
+    AppendMenu(menu, MF_STRING | (full ? MF_CHECKED : 0), VK_F11, L"フルスクリーン\tF11");
+    AppendMenu(menu, MF_STRING, SETTINGS, L"設定\tF2");
+    return menu;
+}
+
 LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
 {
     if (preferences::suppressScreenSaver(msg, key))
@@ -809,11 +860,40 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM key, LPARAM l)
         mode = int(key);
         return 0;
 #endif
-    case WM_RBUTTONUP:
-        showPanel(false);
+    case WM_GETMINMAXINFO:
+    {
+        // A 4K client plus window chrome can exceed the desktop tracking limit.
+        auto &limit = reinterpret_cast<MINMAXINFO *>(l)->ptMaxTrackSize;
+        limit.x = std::max(limit.x, presetOuterSize.cx);
+        limit.y = std::max(limit.y, presetOuterSize.cy);
         return 0;
+    }
+    case WM_CONTEXTMENU:
+    {
+        POINT p{short(LOWORD(l)), short(HIWORD(l))};
+        if (l == -1)
+        {
+            p = {16, 16};
+            ClientToScreen(h, &p);
+        }
+        cursor.reset(h, false);
+        HMENU menu = viewerMenu(h, full);
+        UINT id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, h, nullptr);
+        DestroyMenu(menu);
+        if (id)
+            SendMessage(h, WM_COMMAND, id, 0);
+        cursor.reset(h, cursor.eligible(h, full));
+        return 0;
+    }
     case WM_COMMAND:
         key = LOWORD(key);
+        if (key >= sizeCommand && key < sizeCommand + std::size(videoHeights))
+        {
+            if (full)
+                SendMessage(h, WM_COMMAND, VK_F11, 0);
+            resizeVideo(h, videoHeights[key - sizeCommand]);
+            return 0;
+        }
         break;
     case WM_LBUTTONDBLCLK:
         key = VK_F11;

@@ -1,20 +1,21 @@
-## NV601 Viewer v0.2.2
+## NV601 Viewer v0.2.3
 
-**RTX Video Super Resolution（RTX VSR）で、1080p・1440p の映像を 4K に拡大できるようになりました。** SDR の NV12 と HDR10 の P010 に対応します。HDR10 は 10bit の PQ / BT.2020 のまま処理します。
+**映像を右クリック → 画面サイズ変更** で、取り込み解像度を変えずに映像の表示領域を選べるようになりました。
 
-1. NVIDIA App の「RTX ビデオエンハンスメント」で **Super Resolution** をオンにします。品質は「自動」で動作を確認しています。
-2. Viewer の **F2** で 1080p または 1440p を選び、取り込み形式を **NV12** または **HDR10（P010）** にします。HDR10 を使う場合はゲーム機と Windows の HDR も有効にしてください。
-3. **4K 拡大 → RTX VSR** を選び、**適用** または **OK** を押します。「適用」なら設定画面を開いたままオフ・NIS・RTX VSR を比較できます。
+- 720p（1280 × 720）
+- 1080p（1920 × 1080）
+- 1440p（2560 × 1440）
+- 2160p（3840 × 2160）
 
-鮮鋭度は NIS 専用で、RTX VSR を選ぶと非表示になります。ドライバー設定で Super Resolution がオフと確認できた場合は赤字でお知らせします。タイトルの「要求中」はドライバーへの要求を示します。実際の動作状態は NVIDIA App で確認してください。
+サイズにウィンドウ枠・タイトルバー・メニューは含みません。全画面や最大化中にサイズを選ぶと通常のウィンドウに戻ります。4K モニターに 2160p の映像をぴったり表示したい場合は、**フルスクリーン（F11）** を使ってください。
 
-4K 入力では拡大を休止します。MJPEG を拡大する場合は NIS を選んでください。
+右クリックメニューには **画面サイズ変更・フルスクリーン・設定** の 3 項目があります。設定を直接開くには **F2** を押してください。
 
-NV601 と RTX 5080 で NV12 の 1080p60・1440p60、P010 の 1080p60・1080p120・1440p60 を短時間確認しました。HDR10 のテスト信号では、補正により明るさがわずかに変化しました。
+映像の上下が横にずれて見える場合（ティアリング）の対処方法を README の「困ったとき」に追加しました。
 
 遅延を調べたい場合は PowerShell で `.\NV601Viewer.exe --debug-mode` を実行してください。この起動時だけ「遅延計測」メニューと F6 が使えます。
 
-**Assets の `NV601Viewer-v0.2.2-windows-x64.zip`** をすべて展開し、`NV601Viewer.exe` を起動してください。[操作マニュアル](https://github.com/kbt-tesc/NV601Viewer/blob/v0.2.2/README.md)
+**Assets の `NV601Viewer-v0.2.3-windows-x64.zip`** をすべて展開し、`NV601Viewer.exe` を起動してください。[操作マニュアル](https://github.com/kbt-tesc/NV601Viewer/blob/v0.2.3/README.md)
 
 - F2 で映像・デバイス音量・アプリケーション音量・USB 接続速度を確認
 - F3 で AI Pixel+ を調整（対応する NEXiCONNector のインストールが必要）
@@ -26,7 +27,7 @@ NV601 と RTX 5080 で NV12 の 1080p60・1440p60、P010 の 1080p60・1080p120�
 実行ファイルは Windows コード署名なしです。ZIP には GitHub Actions の署名付きビルド来歴があり、SHA-256 は `SHA256SUMS.txt` と照合できます。
 
 ```powershell
-gh attestation verify .\NV601Viewer-v0.2.2-windows-x64.zip --repo kbt-tesc/NV601Viewer
+gh attestation verify .\NV601Viewer-v0.2.3-windows-x64.zip --repo kbt-tesc/NV601Viewer
 ```
 
 開発クレジット（作者申告）　GPT-6.3 Astra Effort medium
